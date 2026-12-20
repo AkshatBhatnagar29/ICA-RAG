@@ -226,10 +226,6 @@ Check each script's arguments and prerequisites before running it.
 - Treat generated legal content as an AI-assisted aid, not a substitute for advice from a qualified legal professional. Verify important interpretations against the original contract and applicable law.
 
 
-## License
 
-No license file was identified in the repository at the time this README was prepared. Unless a license is added, the repository's reuse and redistribution terms are not explicitly specified.
-
----
 
 **Repository:** https://github.com/AkshatBhatnagar29/ICA-RAG
