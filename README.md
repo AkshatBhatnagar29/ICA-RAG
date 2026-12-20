@@ -225,13 +225,6 @@ Check each script's arguments and prerequisites before running it.
 - Restrict database and Redis network access in deployed environments.
 - Treat generated legal content as an AI-assisted aid, not a substitute for advice from a qualified legal professional. Verify important interpretations against the original contract and applicable law.
 
-## Limitations
-
-The quality of generated answers depends on document extraction, retrieval quality, source coverage, and the configured LLM. Always inspect cited or retrieved source passages before relying on an interpretation. Availability of Groq generation and local reranking depends on valid configuration and runtime resources.
-
-## Contributing
-
-Contributions, bug reports, and improvement suggestions are welcome. For substantial changes, open an issue first to discuss the proposed implementation.
 
 ## License
 
