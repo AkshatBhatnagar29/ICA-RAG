@@ -1,0 +1,18 @@
+<main class="gate"><section class="gate-say"><span class="brand">ICIA</span>
+<h1>Read the contract, with the clause beside the answer.</h1>
+<div class="sheet" aria-hidden="true"><div class="entry"><div class="margin">Clause 3</div><div class="body"><p class="passage">The Agreement automatically renews for successive one-year periods unless either party gives 30 days' prior written notice of non-renewal.</p><p><span class="level high">Potential risk</span></p><p>The contract renews by itself, and the window to stop it is short.</p></div></div></div>
+<p>Indian Contract Intelligence finds risks, obligations and changes in contracts, and cites the source for each. It does not give legal advice.</p></section>
+<section class="gate-form">{% if error %}<div class="message bad" role="alert" style="margin:0">{{ error }}</div>{% endif %}
+{% if active=='signup' %}<h2>Create a development account</h2>{% if signup_enabled %}<form class="form" method="post" action="/api/v1/ui/signup">
+<div><label for="tenant_identifier">Workspace ID</label><input class="field" id="tenant_identifier" name="tenant_identifier" required></div>
+<div><label for="tenant_name">Workspace name</label><input class="field" id="tenant_name" name="tenant_name" required></div>
+<div><label for="email">Email</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div>
+<div><label for="password">Password</label><input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="{{ password_min_length|default(12) }}" required><p class="hint">At least {{ password_min_length|default(12) }} characters.</p></div>
+<div><label for="bootstrap_token">Bootstrap token</label><input class="field" id="bootstrap_token" name="bootstrap_token" type="password" required><p class="hint">The value of AUTH_BOOTSTRAP_TOKEN on this server.</p></div>
+<button class="btn btn-main" type="submit">Create account</button></form>{% else %}<p>Account creation is off. To create an account on your own machine, set <code>AUTH_BOOTSTRAP_TOKEN</code> in <code>.env</code> and restart the app.</p>{% endif %}<p><a href="/api/v1/ui">Back to sign in</a></p>
+{% else %}{% if demo_enabled|default(false) %}<form method="post" action="/api/v1/ui/demo"><h2 style="margin-bottom:14px">Try it now</h2><button class="btn btn-main" type="submit">Open a demo workspace</button><p class="hint">Three sample contracts, already analyzed. No account needed. Only you can see your workspace, and it is deleted after a day. Do not upload confidential documents.</p></form>{% endif %}
+<form class="form" method="post" action="/api/v1/ui/login"><h2>Sign in</h2>
+<div><label for="email">Email</label><input class="field" id="email" name="email" type="email" autocomplete="username" required></div>
+<div><label for="password">Password</label><input class="field" id="password" name="password" type="password" autocomplete="current-password" required></div>
+<button class="btn{% if not demo_enabled|default(false) %} btn-main{% endif %}" type="submit">Sign in</button></form>
+{% if signup_enabled %}<p><a href="/api/v1/ui/signup">Create a development account</a></p>{% endif %}{% endif %}</section></main>

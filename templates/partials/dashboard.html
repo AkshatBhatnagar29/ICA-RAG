@@ -1,0 +1,8 @@
+{% import 'partials/macros.html' as ui %}{% set askable = documents|selectattr('version.status.value','equalto','READY')|selectattr('document.document_type','equalto','contract')|list %}
+<section class="ask-first"><div><h1>What do you need to know?</h1><p class="lead">Ask about one contract. The answer cites the clauses it came from.</p></div>
+{% if askable %}<form class="form" method="post" action="/api/v1/ui/ask"><div><label for="q">Question</label><textarea class="field" id="q" name="q" rows="3" placeholder="How can the customer stop the automatic renewal?" required></textarea></div>
+<div><label for="version_id">Contract</label><select class="field" id="version_id" name="version_id" required>{{ ui.version_options(askable) }}</select></div>
+<div><button class="btn btn-main" type="submit">Ask ICIA</button></div></form>
+{% else %}<div><p>Upload a contract first. ICIA reads PDF and DOCX files.</p><p style="margin-top:16px"><a class="btn btn-main" href="/api/v1/ui/contracts?upload=1">Upload contract</a></p></div>{% endif %}</section>
+<ul class="tally"><li><b>{{ documents|length }}</b>contracts</li><li><b>{{ ready_count }}</b>ready</li>{% if processing_count %}<li><b>{{ processing_count }}</b>processing</li>{% endif %}<li{% if high_risk_count %} class="alarm"{% endif %}><b>{{ high_risk_count }}</b>high risks</li><li><b>{{ risk_count }}</b>risks in total</li><li><b>{{ obligation_count }}</b>obligations</li></ul>
+{% if documents %}<section class="section"><div class="page-head" style="margin-bottom:14px"><h2>Recent contracts</h2><a class="btn" href="/api/v1/ui/contracts?upload=1">Upload contract</a></div>{{ ui.contract_table(documents[:8]) }}</section>{% endif %}

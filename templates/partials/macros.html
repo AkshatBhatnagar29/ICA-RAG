@@ -1,0 +1,36 @@
+{% macro number(value) %}{{ (value or '')|string|trim('.') }}{% endmacro %}
+{% macro words(value) %}{{ value|string|replace('_',' ')|capitalize }}{% endmacro %}
+
+{# Join lines broken by the PDF layout, but keep paragraph breaks. #}
+{% macro flow(text) %}{{ (text or '')|replace('\n\n','\x00')|replace('\n',' ')|replace('\x00','\n\n') }}{% endmacro %}
+
+{# "3. Termination. Either party..." is shown as "3. Termination". #}
+{% macro clause_name(text) %}{% set parts = (text or '')|replace('\n',' ')|string %}{% set parts = parts.split('. ') %}{% if parts|length > 2 and parts[0]|length < 8 and parts[1]|length < 70 %}{{ parts[0] }}. {{ parts[1] }}{% elif (text or '').split('\n')[0]|length < 70 %}{{ (text or '').split('\n')[0] }}{% else %}Changed text{% endif %}{% endmacro %}
+
+{# Put the comparison engine's compact values into words. #}
+{% macro plain(value) %}{{ (value or '')|string|trim(',. ')|replace('automatic=True','Renews automatically')|replace('automatic=False','Does not renew automatically')|replace('automatic=None','Automatic renewal not stated')|replace('; period=',', period: ')|replace(' calendar',' days') }}{% endmacro %}
+
+{% macro status(value) %}{% if value=='READY' %}<span class="state">Ready</span>{% elif value=='FAILED' %}<span class="state bad">Failed</span>{% else %}<span class="state wait">{{ value|capitalize }}</span>{% endif %}{% endmacro %}
+
+{% macro severity(value) %}<span class="level {% if value in ['HIGH','CRITICAL'] %}high{% elif value=='MEDIUM' %}medium{% endif %}">{{ value|capitalize }} risk</span>{% endmacro %}
+
+{% macro ui_ref(id) %}<a class="ref" href="#{{ id }}">{{ id }}</a>{% endmacro %}
+
+{% macro refs(ids, link=true) %}{% if ids %}<span class="refs">{% for id in ids %}{% if link %}<a class="ref" href="#{{ id }}">{{ id }}</a>{% else %}<span class="ref">{{ id }}</span>{% endif %}{% endfor %}</span>{% endif %}{% endmacro %}
+
+{# Show the extracted fields of one fact as label and value, skipping empty ones. #}
+{% macro facts(title, fact) %}{% if fact %}{% set data = fact.model_dump(mode='json') %}
+<section class="fact-group"><h3>{{ title }}</h3><dl>
+{% for key, value in data.items() if key not in ['evidence_ids','confidence'] and value is not none and value != [] and value != '' %}
+<dt>{{ words(key) }}</dt><dd>{% if value is sameas true %}Yes{% elif value is sameas false %}No{% else %}{% set shown = (value.get('original_expression') or '') if value is mapping else (value|join('; ') if value is iterable and value is not string else value|string) %}{% if shown|length > 90 and fact.evidence_ids %}Stated in {{ ui_ref(fact.evidence_ids[0]) }}{% else %}{{ plain(shown) }}{% endif %}{% endif %}</dd>
+{% endfor %}
+<dt>Source</dt><dd>{{ refs(fact.evidence_ids) }}</dd></dl></section>{% endif %}{% endmacro %}
+
+{% macro version_options(documents, selected=none) %}{% for item in documents|default([]) %}<option value="{{ item.version.id }}"{% if selected|string == item.version.id|string %} selected{% endif %}>{{ item.document.title }}, version {{ item.version.version_number }}</option>{% endfor %}{% endmacro %}
+
+{% macro corpus_options(corpora, selected=none) %}{% for corpus in corpora|default([]) %}<option value="{{ corpus.id }}"{% if selected|string == corpus.id|string %} selected{% endif %}>{{ corpus.corpus_name }}, {{ corpus.release_identifier }}</option>{% endfor %}{% endmacro %}
+
+{% macro contract_table(documents) %}<div class="table-wrap"><table><thead><tr><th>Contract</th><th>Status</th><th>Risks</th><th>Obligations</th></tr></thead><tbody>
+{% for item in documents %}<tr><td><a class="title" href="/api/v1/ui/contracts/{{ item.version.id }}">{{ item.document.title }}</a><div class="muted small">{{ item.version.original_filename }}, version {{ item.version.version_number }}</div></td><td>{{ status(item.version.status.value) }}</td>
+{% if item.analysis %}<td>{% set serious = item.analysis.risks|selectattr('severity.value','in',['HIGH','CRITICAL'])|list|length %}{{ item.analysis.risks|length }}{% if serious %}, <span class="level high">{{ serious }} high</span>{% endif %}</td><td>{{ item.analysis.obligations|length }}</td>{% else %}<td colspan="2" class="muted">Not analyzed yet</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>{% endmacro %}

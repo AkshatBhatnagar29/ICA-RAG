@@ -20,11 +20,19 @@ from app.models.document import Document, DocumentStatus, DocumentVersion
 from app.models.legal import LegalCorpusVersion
 from app.schemas.auth import BootstrapRequest
 from app.schemas.documents import DocumentUploadMetadata
-from app.security.auth import AuthContext, create_access_token, get_current_context, verify_password
+from app.security.auth import (
+    ROLE_PERMISSIONS,
+    AuthContext,
+    Permission,
+    create_access_token,
+    get_current_context,
+    verify_password,
+)
 from app.services.agents.models import AgentRequest
 from app.services.agents.service import AgentService
 from app.services.contracts.schemas import ContractIntelligence
 from app.services.datasets.legal import map_case_law, map_sample_record
+from app.services.demo.workspace import DemoLimitError, create_demo_workspace
 from app.services.indexing.service import IndexingService
 from app.services.ingestion.documents import upload_document
 from app.services.ingestion.pipeline import DocumentProcessingPipeline
@@ -63,6 +71,27 @@ def _render(request: Request, name: str, context: dict[str, object], *, status_c
     return response
 
 
+def _login_page(request: Request, *, error: str | None = None, status_code: int = 200) -> HTMLResponse:
+    return _render(request, "icia.html", {"auth": None, "active": "login", "error": error, "notice": None,
+                                          "signup_enabled": _signup_enabled(request),
+                                          "demo_enabled": request.app.state.settings.demo_mode},
+                   status_code=status_code)
+
+
+def _set_session_cookie(request: Request, response: RedirectResponse, user_id: uuid.UUID,
+                        tenant_id: uuid.UUID) -> None:
+    response.set_cookie("access_token", create_access_token(user_id, tenant_id),
+                        httponly=True, secure=request.url.scheme == "https", samesite="lax",
+                        max_age=60 * request.app.state.settings.auth_access_token_minutes)
+
+
+def _denied(context: AuthContext, permission: Permission) -> str | None:
+    """Apply the API's role rules to the server-rendered forms as well."""
+    if permission in ROLE_PERMISSIONS[context.membership.role]:
+        return None
+    return f"Your role ({context.membership.role.value.lower()}) does not allow this action."
+
+
 def _base(context: AuthContext, *, active: str, error: str | None = None,
           notice: str | None = None) -> dict[str, object]:
     return {"auth": context, "active": active, "error": error, "notice": notice}
@@ -92,8 +121,7 @@ async def home(request: Request, access_token: Annotated[str | None, Cookie()] =
                session: AsyncSession = DB_SESSION) -> HTMLResponse | RedirectResponse:
     context = await _context(access_token, session)
     if context is None:
-        return _render(request, "icia.html", {"auth": None, "active": "login", "error": None,
-                                                "notice": None, "signup_enabled": _signup_enabled(request)})
+        return _login_page(request)
     return RedirectResponse("/api/v1/ui/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -104,19 +132,30 @@ async def login(request: Request, email: Annotated[str, Form()], password: Annot
     membership = None if user is None else (await session.execute(select(TenantMembership).where(
         TenantMembership.user_id == user.id))).scalars().first()
     if user is None or membership is None or not user.is_active or not verify_password(password, user.password_hash):
-        return _render(request, "icia.html", {"auth": None, "active": "login",
-                                                "error": "Invalid email or password.", "notice": None,
-                                                "signup_enabled": _signup_enabled(request)}, status_code=401)
+        return _login_page(request, error="Invalid email or password.", status_code=401)
     response = RedirectResponse("/api/v1/ui/dashboard", status_code=status.HTTP_303_SEE_OTHER)
-    response.set_cookie("access_token", create_access_token(user.id, membership.tenant_id),
-                        httponly=True, secure=request.url.scheme == "https", samesite="lax",
-                        max_age=60 * request.app.state.settings.auth_access_token_minutes)
+    _set_session_cookie(request, response, user.id, membership.tenant_id)
+    return response
+
+
+@router.post("/demo", response_model=None)
+async def open_demo(request: Request, session: AsyncSession = DB_SESSION) -> HTMLResponse | RedirectResponse:
+    settings = request.app.state.settings
+    if not settings.demo_mode:
+        return _login_page(request, error="The demo is not available on this server.", status_code=404)
+    try:
+        tenant_id, user_id = await create_demo_workspace(session, request.app.state.storage, settings,
+                                                         request.app.state.contract_analysis_service)
+    except DemoLimitError as exc:
+        return _login_page(request, error=str(exc), status_code=429)
+    response = RedirectResponse("/api/v1/ui/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    _set_session_cookie(request, response, user_id, tenant_id)
     return response
 
 
 @router.get("/signup", response_class=HTMLResponse, response_model=None)
 async def signup_page(request: Request) -> HTMLResponse:
-    return _render(request, "signup.html", {"auth": None, "active": "signup", "error": None,
+    return _render(request, "icia.html", {"auth": None, "active": "signup", "error": None,
                                            "notice": None, "signup_enabled": _signup_enabled(request),
                                            "password_min_length": request.app.state.settings.auth_password_min_length})
 
@@ -127,7 +166,7 @@ async def signup(request: Request, tenant_identifier: Annotated[str, Form()],
                  password: Annotated[str, Form()], bootstrap_token: Annotated[str, Form()],
                  session: AsyncSession = DB_SESSION) -> HTMLResponse | RedirectResponse:
     if not _signup_enabled(request):
-        return _render(request, "signup.html", {"auth": None, "active": "signup",
+        return _render(request, "icia.html", {"auth": None, "active": "signup",
             "error": "Signup is disabled. Configure a development bootstrap token first.",
             "notice": None, "signup_enabled": False,
             "password_min_length": request.app.state.settings.auth_password_min_length}, status_code=404)
@@ -136,7 +175,7 @@ async def signup(request: Request, tenant_identifier: Annotated[str, Form()],
         await bootstrap(BootstrapRequest(tenant_identifier=tenant_identifier, tenant_name=tenant_name,
             email=email, password=password), request, bootstrap_token, session)
     except (HTTPException, ValueError, TypeError) as exc:
-        return _render(request, "signup.html", {"auth": None, "active": "signup", "error": str(exc),
+        return _render(request, "icia.html", {"auth": None, "active": "signup", "error": str(exc),
                                                "notice": None, "signup_enabled": True,
                                                "password_min_length": request.app.state.settings.auth_password_min_length}, status_code=422)
     return RedirectResponse("/api/v1/ui?notice=Account created; sign in", status_code=status.HTTP_303_SEE_OTHER)
@@ -218,6 +257,9 @@ async def upload(request: Request, file: UploadFile, title: Annotated[str, Form(
     context, redirect = await _protected(request, access_token, session)
     if redirect:
         return redirect
+    if denied := _denied(context, Permission.DOCUMENTS_WRITE):
+        return _render(request, "icia.html", {**_base(context, active="contracts", error=denied),
+                                               "documents": await _documents(session, context.tenant.id)}, status_code=403)
     settings = request.app.state.settings
     data = await file.read(settings.max_upload_size_mb * 1024 * 1024 + 1)
     # The SSR form predates the document-type field. Preserve its contract
@@ -234,8 +276,8 @@ async def upload(request: Request, file: UploadFile, title: Annotated[str, Form(
         await IndexingService(settings).index_processed(session, context.tenant.id, processed)
         return RedirectResponse(f"/api/v1/ui/contracts/{response.version_id}?notice=Contract uploaded and indexed",
                                 status_code=status.HTTP_303_SEE_OTHER)
-    except ApplicationError as exc:
-        return _render(request, "icia.html", {**_base(context, active="upload", error=str(exc)),
+    except (ApplicationError, RuntimeError, ValueError) as exc:
+        return _render(request, "icia.html", {**_base(context, active="contracts", error=str(exc)),
                                                "documents": await _documents(session, context.tenant.id)}, status_code=422)
 
 
@@ -246,6 +288,9 @@ async def analyze(version_id: uuid.UUID, request: Request,
     context, redirect = await _protected(request, access_token, session)
     if redirect:
         return redirect
+    if denied := _denied(context, Permission.CONTRACTS_ANALYZE):
+        return _render(request, "icia.html", {**_base(context, active="contracts", error=denied),
+                                               "documents": await _documents(session, context.tenant.id)}, status_code=403)
     try:
         document = await session.scalar(select(Document).join(
             DocumentVersion, DocumentVersion.document_id == Document.id).where(
@@ -259,7 +304,7 @@ async def analyze(version_id: uuid.UUID, request: Request,
                                 status_code=status.HTTP_303_SEE_OTHER)
     except (PermissionError, ApplicationError, ValueError) as exc:
         return _render(request, "icia.html", {**_base(context, active="contracts", error=str(exc)),
-                                               "analysis": None}, status_code=422)
+                                               "documents": await _documents(session, context.tenant.id)}, status_code=422)
 
 
 @router.get("/search", response_class=HTMLResponse, response_model=None)
@@ -269,8 +314,6 @@ async def search(request: Request, q: str = "", version_id: uuid.UUID | None = N
     context, redirect = await _protected(request, access_token, session)
     if redirect:
         return redirect
-    if not q and version_id is None:
-        return RedirectResponse("/api/v1/ui/ask", status_code=status.HTTP_303_SEE_OTHER)
     results = []
     error = None
     if q and version_id:
@@ -310,6 +353,8 @@ async def ask(request: Request, q: Annotated[str, Form()], version_id: Annotated
     if redirect:
         return redirect
     try:
+        if denied := _denied(context, Permission.AGENT_USE):
+            raise PermissionError(denied)
         selected_document = await session.scalar(select(Document).join(
             DocumentVersion, DocumentVersion.document_id == Document.id).where(
                 Document.tenant_id == context.tenant.id, DocumentVersion.id == version_id))
@@ -341,7 +386,8 @@ async def ask(request: Request, q: Annotated[str, Form()], version_id: Annotated
         return _render(request, "icia.html", {**_base(context, active="ask", error=str(exc)),
             "documents": documents, "query": q,
             "corpora": list((await session.execute(select(LegalCorpusVersion).order_by(
-                LegalCorpusVersion.created_at.desc()))).scalars().all()), "corpus_id": corpus_id}, status_code=422)
+                LegalCorpusVersion.created_at.desc()))).scalars().all()), "corpus_id": corpus_id,
+            "selected_version": version_id}, status_code=422)
 
 
 @router.get("/compare", response_class=HTMLResponse, response_model=None)
@@ -356,6 +402,8 @@ async def compare_page(request: Request, source_id: uuid.UUID | None = None,
     error = None
     if source_id and target_id:
         try:
+            if denied := _denied(context, Permission.CONTRACTS_COMPARE):
+                raise PermissionError(denied)
             comparison = await request.app.state.contract_comparison_service.compare(
                 session, context.tenant.id, source_id, target_id)
         except (PermissionError, ValueError) as exc:
