@@ -50,7 +50,18 @@ def _refs(items: list[EvidenceItem]) -> tuple[list[str], float]:
 
 
 def _matches(items: list[EvidenceItem], *words: str) -> list[EvidenceItem]:
-    return [item for item in items if any(word.lower() in item.text.lower() for word in words)]
+    """Items that mention any word, with clauses titled by one of them first.
+
+    Facts are read from the first match, so "7. Confidentiality" must win over a
+    liability clause that only mentions a breach of confidentiality.
+    """
+    found = [item for item in items if any(word.lower() in item.text.lower() for word in words)]
+
+    def titled(item: EvidenceItem) -> bool:
+        heading = (item.clause_title or item.text[:40]).lower()
+        return any(word.lower() in heading for word in words)
+
+    return sorted(found, key=lambda item: not titled(item))
 
 
 def _type(title: str | None, text: str) -> ClauseType:

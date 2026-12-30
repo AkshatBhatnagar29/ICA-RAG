@@ -11,6 +11,8 @@ from app.services.ingestion.processing_models import Block, BlockType, Page, Pro
 _TOKEN_RE = re.compile(r"\w+|[^\w\s]", re.UNICODE)
 _NUMBER_RE = re.compile(r"^(?P<number>(?:\d+(?:\.\d+)*|[IVXLC]+|\(?[A-Za-z]|\(?\d+)[.)]?)\s+(?P<title>.+)$", re.IGNORECASE)
 
+_INLINE_TITLE_RE = re.compile(r"^(?P<title>[^.:\n]{2,80})[.:]\s+\S")
+
 
 def token_count(text: str) -> int:
     return len(_TOKEN_RE.findall(text))
@@ -141,8 +143,14 @@ class HierarchicalChunker:
 
     @staticmethod
     def _heading_parts(text: str) -> tuple[str | None, str | None]:
-        match = _NUMBER_RE.match(text.strip())
-        return (match.group("number"), match.group("title")) if match else (None, text or None)
+        # PDF blocks keep their line breaks, so join lines before matching.
+        match = _NUMBER_RE.match(" ".join(text.split()))
+        if match is None:
+            return None, text or None
+        title = match.group("title")
+        # Clauses often carry their heading inline: "3. Termination. Either party ...".
+        inline = _INLINE_TITLE_RE.match(title)
+        return match.group("number"), inline.group("title") if inline else title
 
     @staticmethod
     def _level(number: str | None) -> int:
