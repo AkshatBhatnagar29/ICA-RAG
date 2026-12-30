@@ -6,6 +6,7 @@ from datetime import date, datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     JSON,
+    Computed,
     Date,
     DateTime,
     ForeignKey,
@@ -16,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import EMBEDDING_DIMENSION_DEFAULT
@@ -75,11 +76,14 @@ class LegalChunk(Base):
     physical_page_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
     source_provenance: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list, nullable=False)
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION_DEFAULT), nullable=False)
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('english', text)", persisted=True), deferred=True)
     embedding_provider: Mapped[str] = mapped_column(String(128), nullable=False)
     embedding_model: Mapped[str] = mapped_column(String(255), nullable=False)
     embedding_dimension: Mapped[int] = mapped_column(Integer, nullable=False)
     __table_args__ = (
         UniqueConstraint("legal_document_version_id", "chunk_index", name="uq_legal_chunk_index"),
         Index("ix_legal_chunks_document_version", "legal_document_version_id"),
+        Index("ix_legal_chunks_search_vector", "search_vector", postgresql_using="gin"),
         Index("ix_legal_chunks_embedding_hnsw", "embedding", postgresql_using="hnsw", postgresql_ops={"embedding": "vector_cosine_ops"}),
     )

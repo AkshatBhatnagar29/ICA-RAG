@@ -335,6 +335,10 @@ The legal services preserve corpus-version scope, source provenance, evidence
 gates, citation validation, and deterministic evaluation baselines. Phase 10
 does not change Phase 8 risk severity or introduce an agentic layer.
 
+The AILA 2019 corpus in `corpora/` is loaded on startup when
+`BUNDLED_LEGAL_CORPUS=true`. When no legal passage is relevant, a combined
+question is answered from the contract alone and the missing source is reported.
+
 ## Phase discipline
 
 For future work: inspect first, identify reusable components, define scope,

@@ -21,6 +21,7 @@ from app.services.generation.llm import GroqProvider
 from app.services.generation.service import GenerationService
 from app.services.indexing.embeddings import shared_embedding_provider
 from app.services.ingestion.storage import LocalObjectStorage
+from app.services.legal.bundled import load_aila
 from app.services.legal.retrieval import LegalRetrievalService
 from app.services.reranking.service import LocalCrossEncoderReranker
 from app.services.retrieval.service import RetrievalService
@@ -31,6 +32,14 @@ for handler in logging.getLogger().handlers:
     handler.addFilter(RequestIdFilter())
 resources = ResourceManager(settings)
 storage = LocalObjectStorage(Path(settings.local_storage_root))
+
+
+async def _load_bundled_corpus() -> None:
+    try:
+        async with resources.session_factory() as session:
+            await load_aila(session, shared_embedding_provider(settings))
+    except (OSError, RuntimeError, SQLAlchemyError):
+        logging.getLogger(__name__).exception("Loading the bundled legal sources failed")
 
 
 def _warm_embeddings() -> None:
@@ -58,14 +67,19 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     )
     application.state.contract_comparison_service = ContractComparisonService()
     application.state.legal_retrieval_service = LegalRetrievalService(
-        shared_embedding_provider(settings), reranker=reranker
+        shared_embedding_provider(settings), reranker=reranker, min_similarity=settings.legal_min_similarity
     )
     warmup = None
+    corpus_load = asyncio.create_task(_load_bundled_corpus()) if settings.bundled_legal_corpus else None
     if settings.demo_mode:
         # Load the embedding model in the background so the first visitor does
         # not wait for it. A failure here surfaces again on first use.
         warmup = asyncio.create_task(asyncio.to_thread(_warm_embeddings))
     yield
+    if corpus_load is not None and not corpus_load.done():
+        # One transaction covers the whole load, so stopping leaves no half corpus.
+        corpus_load.cancel()
+        await asyncio.wait({corpus_load})
     if warmup is not None:
         await asyncio.wait({warmup})
     await resources.close()

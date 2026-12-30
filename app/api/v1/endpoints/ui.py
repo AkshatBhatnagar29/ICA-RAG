@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -55,6 +56,9 @@ class DocumentView:
     document: Document
     version: DocumentVersion
     analysis: ContractIntelligence | None
+
+
+_ASKS_ABOUT_LAW = re.compile(r"\b(?:laws?|legal|statutes?|statutory|courts?|judge?ments?|precedents?|offences?)\b")
 
 
 async def _context(token: str | None, session: AsyncSession) -> AuthContext | None:
@@ -345,7 +349,8 @@ async def ask_page(request: Request, access_token: Annotated[str | None, Cookie(
 
 
 @router.post("/ask", response_model=None)
-async def ask(request: Request, q: Annotated[str, Form()], version_id: Annotated[uuid.UUID, Form()],
+async def ask(request: Request, q: Annotated[str, Form()], 
+              version_id: Annotated[uuid.UUID | None, Form()] = None,
               corpus_id: Annotated[uuid.UUID | None, Form()] = None,
               access_token: Annotated[str | None, Cookie()] = None,
               session: AsyncSession = DB_SESSION) -> HTMLResponse | RedirectResponse:
@@ -355,19 +360,19 @@ async def ask(request: Request, q: Annotated[str, Form()], version_id: Annotated
     try:
         if denied := _denied(context, Permission.AGENT_USE):
             raise PermissionError(denied)
-        selected_document = await session.scalar(select(Document).join(
-            DocumentVersion, DocumentVersion.document_id == Document.id).where(
-                Document.tenant_id == context.tenant.id, DocumentVersion.id == version_id))
-        if selected_document is None:
-            raise PermissionError("Document version is outside the requested tenant scope")
-        if selected_document.document_type != "contract":
-            raise ValueError("Ask ICIA requires a document classified as contract; this file is not a contract")
-        if corpus_id is None and any(term in q.casefold() for term in
-                                     ("indian law", "legal context", "statute", "case law", "legal provision")):
+        if version_id is not None:
+            selected_document = await session.scalar(select(Document).join(
+                DocumentVersion, DocumentVersion.document_id == Document.id).where(
+                    Document.tenant_id == context.tenant.id, DocumentVersion.id == version_id))
+            if selected_document is None:
+                raise PermissionError("Document version is outside the requested tenant scope")
+            if selected_document.document_type != "contract":
+                raise ValueError("Ask ICIA requires a document classified as contract; this file is not a contract")
+        elif corpus_id is None:
+            raise ValueError("Choose a contract, a legal source, or both")
+        if corpus_id is None and _ASKS_ABOUT_LAW.search(q.casefold().replace("governing law", "")):
             corpus_id = await session.scalar(select(LegalCorpusVersion.id).order_by(
                 LegalCorpusVersion.created_at.desc()))
-            if corpus_id is None:
-                raise ValueError("No legal corpus is available for this question")
         result = await AgentService(session, request.app.state.retrieval_service,
             request.app.state.contract_analysis_service, request.app.state.contract_comparison_service,
             request.app.state.legal_retrieval_service, request.app.state.agent_provider).run(

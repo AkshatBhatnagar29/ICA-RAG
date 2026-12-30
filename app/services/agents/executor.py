@@ -94,6 +94,12 @@ class AgentExecutor:
                 state.legal_evidence.extend(x for x in result.evidence_ids if x not in state.legal_evidence)
             state.evidence_ids.extend(x for x in result.evidence_ids if x not in state.evidence_ids)
             state.completed_steps.append(step.step_id)
+            if (result.status == ToolStatus.INSUFFICIENT_EVIDENCE and result.evidence_domain == "legal"
+                    and state.contract_evidence):
+                # The contract still answers the question. The missing legal
+                # source is reported instead of being hidden or filled in.
+                state.errors.append("No legal source matched this question, so the answer uses the contract only.")
+                continue
             if result.status != ToolStatus.SUCCESS:
                 metrics.increment("agent_tool_failures_total", category=result.status.value.lower())
                 state.status = AgentStatus.INSUFFICIENT_EVIDENCE if result.status == ToolStatus.INSUFFICIENT_EVIDENCE else AgentStatus.TOOL_FAILURE

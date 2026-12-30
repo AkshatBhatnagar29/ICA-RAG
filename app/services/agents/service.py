@@ -36,6 +36,9 @@ from app.services.retrieval.service import RetrievalService
 
 logger = logging.getLogger(__name__)
 
+# Enough to answer from without exceeding small provider token limits.
+LEGAL_PASSAGES = 5
+
 
 class SearchInput(BaseModel):
     query: str = Field(min_length=1, max_length=4000)
@@ -133,7 +136,8 @@ class AgentService:
 
     async def _legal_search(self, value: BaseModel, context: AgentContext) -> ToolResult:
         item = LegalSearchInput.model_validate(value)
-        evidence = await self.legal.search(self.session, build_legal_query(item.query, context.tenant_id, item.corpus_version_id))
+        query = build_legal_query(item.query, context.tenant_id, item.corpus_version_id)
+        evidence = await self.legal.search(self.session, query.model_copy(update={"top_k": LEGAL_PASSAGES}))
         gate = assess_evidence(evidence)
         if not gate.sufficient:
             return ToolResult(status=ToolStatus.INSUFFICIENT_EVIDENCE, data=gate.model_dump(), message=gate.reason, evidence_domain="legal")

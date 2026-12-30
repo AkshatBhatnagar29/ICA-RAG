@@ -30,6 +30,9 @@
 
 {% macro corpus_options(corpora, selected=none) %}{% for corpus in corpora|default([]) %}<option value="{{ corpus.id }}"{% if selected|string == corpus.id|string %} selected{% endif %}>{{ corpus.corpus_name }}, {{ corpus.release_identifier }}</option>{% endfor %}{% endmacro %}
 
+{# What a legal source covers and how current it is. #}
+{% macro corpus_note(corpora, selected=none) %}{% for corpus in corpora|default([]) if corpus.legal_metadata.get('note') and (selected is none or selected|string == corpus.id|string) %}<p class="hint">{{ corpus.legal_metadata.note }} Check anything important against current law or with a lawyer.</p>{% endfor %}{% endmacro %}
+
 {% macro contract_table(documents) %}<div class="table-wrap"><table><thead><tr><th>Contract</th><th>Status</th><th>Risks</th><th>Obligations</th></tr></thead><tbody>
 {% for item in documents %}<tr><td><a class="title" href="/api/v1/ui/contracts/{{ item.version.id }}">{{ item.document.title }}</a><div class="muted small">{{ item.version.original_filename }}, version {{ item.version.version_number }}</div></td><td>{{ status(item.version.status.value) }}</td>
 {% if item.analysis %}<td>{% set serious = item.analysis.risks|selectattr('severity.value','in',['HIGH','CRITICAL'])|list|length %}{{ item.analysis.risks|length }}{% if serious %}, <span class="level high">{{ serious }} high</span>{% endif %}</td><td>{{ item.analysis.obligations|length }}</td>{% else %}<td colspan="2" class="muted">Not analyzed yet</td>{% endif %}</tr>{% endfor %}

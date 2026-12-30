@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     auth_password_min_length: int = Field(default=12, ge=8, le=256)
     # Lets visitors open a private, short-lived workspace with sample contracts.
     demo_mode: bool = False
+    # Loads the AILA legal sources from corpora/ into the database on startup.
+    bundled_legal_corpus: bool = False
+    # Chosen for E5-small, which scores even unrelated text around 0.80.
+    legal_min_similarity: float = Field(default=0.845, ge=-1, le=1)
     demo_workspace_hours: int = Field(default=24, ge=1, le=720)
     demo_workspaces_per_hour: int = Field(default=30, ge=1, le=1000)
     hnsw_m: int = Field(default=16, ge=4, le=100)

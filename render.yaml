@@ -28,5 +28,6 @@ services:
       - {key: EMBEDDING_THREADS, value: "1"}
       - {key: EMBEDDING_BATCH_SIZE, value: "1"}
       - {key: MAX_UPLOAD_SIZE_MB, value: "5"}
+      - {key: BUNDLED_LEGAL_CORPUS, value: "true"}
       # Reading scanned pages needs more memory than the free plan has.
       - {key: OCR_ENABLED, value: "false"}
