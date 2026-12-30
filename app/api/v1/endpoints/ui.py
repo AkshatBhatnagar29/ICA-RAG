@@ -324,7 +324,8 @@ async def search(request: Request, q: str = "", version_id: uuid.UUID | None = N
         try:
             response = await request.app.state.retrieval_service.search(session, RetrievalQuery(
                 query=q, scope=RetrievalScope(tenant_id=context.tenant.id, document_version_id=version_id),
-                top_k=10, mode=RetrievalMode.HYBRID))
+                top_k=10, mode=RetrievalMode.HYBRID,
+                rerank=request.app.state.retrieval_service.reranker is not None))
             results = response.results
         except (PermissionError, RuntimeError, ValueError) as exc:
             error = str(exc)

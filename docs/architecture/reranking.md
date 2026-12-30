@@ -25,14 +25,16 @@ RRF remains candidate generation. RRF and cross-encoder scores are not added:
 the reranker score determines ordering only within the RRF candidate set, while
 both scores and both ranks remain available for diagnostics. Defaults are:
 
-- `RERANKER_CANDIDATE_K=40`
+- `RERANKER_CANDIDATE_K=10`
 - `RERANKER_TOP_K=5` (the request's `top_k` remains the response limit)
 - `RERANKER_BATCH_SIZE=8`
 - `RERANKER_MAX_LENGTH=512`
 - `RERANKER_THREADS=1`
 
-The model receives `(query, candidate_chunk_text)`. Candidate text is data,
-not instructions; no metadata is concatenated and no text is rewritten.
+The model receives the question and up to three passages of each clause, the
+ones closest to the question (`services/indexing/passages.py`). A clause scores
+as high as its best passage. Candidate text is data, not instructions.
+Candidates past the shortlist keep their place behind it.
 Duplicate chunk IDs are removed, malformed/empty text fails explicitly, and
 ties are ordered by ascending chunk ID. The model is instantiated once per
 application process and reused across requests.

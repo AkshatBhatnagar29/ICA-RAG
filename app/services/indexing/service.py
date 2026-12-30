@@ -12,7 +12,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.models.chunk import Chunk
+from app.models.chunk import Chunk, ChunkPassage
 from app.models.document import Document, DocumentStatus, DocumentVersion
 from app.services.indexing.chunking import ChunkDraft, HierarchicalChunker
 from app.services.indexing.embeddings import (
@@ -20,6 +20,7 @@ from app.services.indexing.embeddings import (
     embedding_config_hash,
     shared_embedding_provider,
 )
+from app.services.indexing.passages import passage_texts
 from app.services.ingestion.processing_models import ProcessedDocument
 from app.services.ingestion.storage import ObjectStorage
 from app.services.ingestion.validation import processed_storage_key
@@ -75,7 +76,10 @@ class IndexingService:
             raise
         config_hash = embedding_config_hash(provider)
         existing = (await session.execute(select(Chunk).where(Chunk.document_version_id == version.id))).scalars().all()
-        if existing and {chunk.logical_identity for chunk in existing} == {draft.identity for draft in drafts}:
+        has_passages = bool(existing) and await session.scalar(
+            select(ChunkPassage.chunk_id).join(Chunk, Chunk.id == ChunkPassage.chunk_id)
+            .where(Chunk.document_version_id == version.id).limit(1)) is not None
+        if has_passages and {chunk.logical_identity for chunk in existing} == {draft.identity for draft in drafts}:
             version.status = DocumentStatus.READY
             await session.commit()
             logger.info("document_indexing_skipped_existing document_version_id=%s tenant_id=%s chunks=%s",
@@ -84,6 +88,7 @@ class IndexingService:
 
         try:
             vectors = await self._embed_with_reuse(session, drafts, provider, config_hash)
+            passages = await self._embed_passages(drafts, provider)
             await session.execute(delete(Chunk).where(Chunk.document_version_id == version.id))
             ids: dict[str, uuid.UUID] = {}
             for draft, vector in zip(drafts, vectors, strict=True):
@@ -106,6 +111,9 @@ class IndexingService:
                     embedding_provider=provider.provider, embedding_model=provider.model,
                     embedding_dimension=provider.dimension, embedding_config_hash=config_hash,
                 ))
+            await session.flush()
+            session.add_all(ChunkPassage(chunk_id=ids[identity], passage_index=index, embedding=vector)
+                            for identity, index, vector in passages)
             await session.commit()
         except Exception:
             await session.rollback()
@@ -145,6 +153,18 @@ class IndexingService:
             for draft, vector in zip(batch, embedded, strict=True):
                 vectors[draft.identity] = list(vector)
         return [vectors[draft.identity] for draft in drafts]
+
+    async def _embed_passages(self, drafts: list[ChunkDraft],
+                              provider: EmbeddingProvider) -> list[tuple[str, int, list[float]]]:
+        items = [(draft.identity, index, text) for draft in drafts
+                 for index, text in enumerate(passage_texts(draft.section_title, draft.text))]
+        output: list[tuple[str, int, list[float]]] = []
+        for start in range(0, len(items), self.settings.embedding_batch_size):
+            batch = items[start:start + self.settings.embedding_batch_size]
+            embedded = await asyncio.to_thread(provider.embed_documents, [text for _, _, text in batch])
+            output.extend((identity, index, list(vector))
+                          for (identity, index, _), vector in zip(batch, embedded, strict=True))
+        return output
 
 
 async def index_stored_version(session: AsyncSession, storage: ObjectStorage, tenant_id: uuid.UUID,

@@ -67,7 +67,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     )
     application.state.contract_comparison_service = ContractComparisonService()
     application.state.legal_retrieval_service = LegalRetrievalService(
-        shared_embedding_provider(settings), reranker=reranker, min_similarity=settings.legal_min_similarity
+        # No reranker here: it was only measured on contracts, and it would undo
+        # the alternation between statutes and judgments.
+        shared_embedding_provider(settings), min_similarity=settings.legal_min_similarity
     )
     warmup = None
     corpus_load = asyncio.create_task(_load_bundled_corpus()) if settings.bundled_legal_corpus else None

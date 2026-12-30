@@ -73,3 +73,16 @@ def test_malformed_candidate_fails_explicitly() -> None:
     malformed = candidate(" ")
     with pytest.raises(RerankingError, match="malformed"):
         instance.rerank("query", [malformed])
+
+
+def test_a_clause_scores_as_its_best_passage() -> None:
+    instance = reranker()
+    long, short = candidate("long clause", 1), candidate("short clause", 2)
+    long.passages = ["intro", "the answer"]
+    fake = FakeEncoder([0.1, 0.9, 0.5])
+    instance._encoder = fake
+
+    result = instance.rerank("query", [long, short])
+
+    assert fake.calls[0][1] == ["intro", "the answer", "short clause"]
+    assert [(item.result.metadata.text, item.score) for item in result] == [("long clause", 0.9), ("short clause", 0.5)]

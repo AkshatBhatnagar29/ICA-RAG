@@ -71,20 +71,25 @@ class LocalCrossEncoderReranker:
             self.last_latency_ms = 0.0
             return []
 
+        # A clause scores as high as its best passage. Reading whole clauses would
+        # cut long ones off at `max_length` and is several times slower.
+        texts = [candidate.passages or [candidate.metadata.text] for candidate in unique]
         encoder = self._load()
         started = time.perf_counter()
         try:
-            scores = list(encoder.rerank(  # type: ignore[attr-defined]
+            flat = list(encoder.rerank(  # type: ignore[attr-defined]
                 query,
-                [candidate.metadata.text for candidate in unique],
+                [passage for passages in texts for passage in passages],
                 batch_size=self.batch_size,
                 max_length=self.max_length,
             ))
         except Exception as exc:
             raise RerankingError("Local reranker inference failed") from exc
         self.last_latency_ms = (time.perf_counter() - started) * 1000
-        if len(scores) != len(unique) or not all(math.isfinite(float(score)) for score in scores):
+        if len(flat) != sum(map(len, texts)) or not all(math.isfinite(float(score)) for score in flat):
             raise RerankingError("Reranker returned an invalid score count or non-finite score")
+        remaining = iter(flat)
+        scores = [max(float(next(remaining)) for _ in passages) for passages in texts]
 
         ranked = sorted(
             zip(unique, scores, strict=True),

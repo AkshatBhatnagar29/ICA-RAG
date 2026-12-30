@@ -82,7 +82,7 @@ class AgentService:
         item = SearchInput.model_validate(value)
         retrieval = await self.retrieval.search(self.session, RetrievalQuery(
             query=item.query, scope=RetrievalScope(tenant_id=context.tenant_id, document_version_id=item.document_version_id),
-            top_k=10, mode=RetrievalMode.HYBRID))
+            top_k=10, mode=RetrievalMode.HYBRID, rerank=self.retrieval.reranker is not None))
         packet = build_evidence_packet(retrieval.results, scope=RetrievalScope(
             tenant_id=context.tenant_id, document_version_id=item.document_version_id))
         if not packet.items:

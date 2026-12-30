@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     reranker_model: str = "jinaai/jina-reranker-v1-tiny-en"
     reranker_model_version: str = "jina-reranker-v1-tiny-en"
     reranker_cache_path: str = "data/model-cache/reranker"
-    reranker_candidate_k: int = Field(default=40, ge=1, le=200)
+    reranker_candidate_k: int = Field(default=10, ge=1, le=200)
     reranker_top_k: int = Field(default=5, ge=1, le=100)
     reranker_batch_size: int = Field(default=8, ge=1, le=128)
     reranker_max_length: int = Field(default=512, ge=32, le=8192)

@@ -92,6 +92,8 @@ class HybridResult:
     reranker_score: float | None = None
     original_rrf_rank: int | None = None
     final_rank: int = 0
+    # The passages closest to the question, which is what a reranker reads.
+    passages: list[str] = field(default_factory=list)
 
 
 @dataclass

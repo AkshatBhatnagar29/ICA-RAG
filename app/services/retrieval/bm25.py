@@ -6,6 +6,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 
+from app.services.indexing.passages import heading_text
 from app.services.retrieval.models import ChunkMetadata, SparseResult
 
 # Keep legal identifiers and numeric phrases as tokens. Punctuation that carries
@@ -16,6 +17,32 @@ _TOKEN_RE = re.compile(r"(?:\d+(?:\.\d+)+(?:\([a-zA-Z0-9]+\))?|[a-zA-Z]+(?:[-'][
 def tokenize(text: str) -> list[str]:
     text = unicodedata.normalize("NFKC", text).casefold()
     return _TOKEN_RE.findall(text)
+
+
+# Words that appear in nearly every question and clause and only add noise.
+_STOP_WORDS = frozenset(
+    "a an the of to in on for and or is are was were be been by with as at from that this these those it its what "
+    "which who whom when where how does do did must may can could should shall will would any if than then there "
+    "under into not no has have had about between after before during each their his her them they he she you your "
+    "we our i".split()
+)
+_SUFFIXES = (("ies", "y"), ("sses", "ss"), ("ations", "ate"), ("ation", "ate"), ("ments", "ment"),
+             ("ing", ""), ("ed", ""), ("es", "e"), ("s", ""))
+
+
+def _stem(word: str) -> str:
+    for suffix, replacement in _SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4 and not (suffix == "s" and word.endswith("ss")):
+            word = word[:-len(suffix)] + replacement
+            break
+    return word[:-1] if word.endswith("e") and len(word) > 4 else word
+
+
+def search_terms(text: str) -> list[str]:
+    """Tokens for matching: no stop words, and one form for "terminates" and "terminated"."""
+    words = tokenize(text.replace("’", "'"))
+    words = [word[:-2] if word.endswith("'s") else word for word in words]
+    return [_stem(word) for word in words if word not in _STOP_WORDS]
 
 
 class LocalBM25:
@@ -31,10 +58,10 @@ class LocalBM25:
         self.b = b
 
     def search(self, query: str, chunks: Sequence[ChunkMetadata], top_k: int) -> list[SparseResult]:
-        query_terms = tokenize(query)
+        query_terms = search_terms(query)
         if not query_terms or not chunks:
             return []
-        documents = [tokenize(chunk.text) for chunk in chunks]
+        documents = [search_terms(f"{heading_text(chunk.section_title)} {chunk.text}") for chunk in chunks]
         avgdl = sum(len(doc) for doc in documents) / len(documents)
         document_frequency: Counter[str] = Counter()
         for doc in documents:

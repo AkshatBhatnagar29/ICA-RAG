@@ -181,7 +181,7 @@ Application settings are managed through `app/core/config.py`. Common configurat
 | `EMBEDDING_MODEL` | Embedding model |
 | `EMBEDDING_DIMENSION` | Embedding vector dimension; default is 384 |
 | `DEMO_MODE` | Lets visitors open a private sample workspace that is deleted after 24 hours |
-| `RERANKER_ENABLED` | Enables or disables local cross-encoder reranking |
+| `RERANKER_ENABLED` | Reorders the first 10 results of Ask and Evidence Explorer with a local cross-encoder. Better first results, about 100 to 200 MB more memory and roughly a second per search on one CPU core |
 | `RERANKER_MODEL` | Cross-encoder model identifier |
 | `GENERATION_MAX_CONTEXT_TOKENS` | Maximum context budget for generation |
 | `GENERATION_MAX_OUTPUT_TOKENS` | Maximum generated output token budget |
@@ -207,6 +207,7 @@ The repository includes scripts for evaluation and retrieval workflows, includin
 
 - `scripts/evaluate.py`
 - `scripts/evaluate_reranking.py`
+- `scripts/evaluate_contracts.py` (contract search on 116 questions, see `corpora/contract-evaluation`)
 - `scripts/run_golden_eval.py`
 - `scripts/search.py`
 - `scripts/smoke_mvp.py`
