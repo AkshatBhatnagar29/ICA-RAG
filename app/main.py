@@ -21,7 +21,7 @@ from app.services.generation.llm import GroqProvider
 from app.services.generation.service import GenerationService
 from app.services.indexing.embeddings import shared_embedding_provider
 from app.services.ingestion.storage import LocalObjectStorage
-from app.services.legal.bundled import load_aila
+from app.services.legal.bundled import load_bundled
 from app.services.legal.retrieval import LegalRetrievalService
 from app.services.reranking.service import LocalCrossEncoderReranker
 from app.services.retrieval.service import RetrievalService
@@ -37,7 +37,7 @@ storage = LocalObjectStorage(Path(settings.local_storage_root))
 async def _load_bundled_corpus() -> None:
     try:
         async with resources.session_factory() as session:
-            await load_aila(session, shared_embedding_provider(settings))
+            await load_bundled(session, shared_embedding_provider(settings))
     except (OSError, RuntimeError, SQLAlchemyError):
         logging.getLogger(__name__).exception("Loading the bundled legal sources failed")
 

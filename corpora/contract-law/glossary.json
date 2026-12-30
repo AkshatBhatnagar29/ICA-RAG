@@ -1,0 +1,22 @@
+{
+ "non-compete|noncompete|non compete|competing business": "restraint of trade",
+ "liquidated damages|penalty clause|late fee": "compensation for breach where penalty stipulated for",
+ "force majeure|unforeseen|act of god|pandemic|frustration|frustrated|impossible": "agreement to do impossible act, act becoming impossible or unlawful",
+ "guarantor|guarantors": "surety, liability of principal debtor",
+ "offer|offers": "proposal",
+ "withdraw|withdrawn|take back": "revocation, revoke",
+ "minor|minors|under 18|underage": "competent to contract, age of majority",
+ "novation|replace the contract|new contract": "novation, rescission and alteration of contract",
+ "unpaid work|without a contract|quantum meruit": "obligation of person enjoying benefit of non-gratuitous act",
+ "legally binding|enforceable contract|valid contract": "what agreements are contracts, free consent, lawful consideration",
+ "cancel|cancelled|terminate|termination": "rescind, voidable, put an end to the contract",
+ "forced|threat|threats|duress|blackmail": "coercion",
+ "lied|lying|cheated|deceived": "fraud, misrepresentation",
+ "illegal|unlawful purpose": "consideration or object unlawful, void",
+ "gambling|bet|betting": "agreement by way of wager",
+ "stop order|stay order": "injunction",
+ "deposit of goods|storage|warehouse|courier": "bailment, bailee",
+ "mortgage of goods|collateral|pawn": "pledge, pawnor, pawnee",
+ "defective|faulty|poor quality": "implied condition as to quality or fitness, breach of warranty",
+ "refund|money back": "restore benefit, person bound to restore advantage received"
+}

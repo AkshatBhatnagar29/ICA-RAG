@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import uuid
 from itertools import zip_longest
 from typing import Any
@@ -19,6 +20,16 @@ from app.services.retrieval.models import ChunkMetadata, DenseResult, RetrievalM
 
 # Ranking cost grows with the number of words, and a pasted page has hundreds.
 MAX_KEYWORDS = 80
+_SECTION = re.compile(r"\b(?:section|sec\.|s\.)\s*(\d{1,3}[a-z]{0,2})\b", re.IGNORECASE)
+
+
+def expand_terms(text: str, glossary: object) -> str:
+    """Add the words an old Act uses for the everyday words in a question."""
+    if not isinstance(glossary, dict):
+        return text
+    added = [str(terms) for words, terms in glossary.items()
+             if re.search(rf"\b(?:{'|'.join(re.escape(word) for word in str(words).split('|'))})\b", text, re.IGNORECASE)]
+    return f"{text} ({'; '.join(added)})" if added else text
 
 
 class LegalRetrievalService:
@@ -109,8 +120,24 @@ class LegalRetrievalService:
         seen: set[uuid.UUID] = set()
         return [item for item in items if not (item.document_id in seen or seen.add(item.document_id))]
 
+    async def _named_sections(self, session: AsyncSession, query: LegalQuery) -> list[ChunkMetadata]:
+        """The sections a question names, such as "section 27 of the Contract Act"."""
+        numbers = {match.upper() for match in _SECTION.findall(query.text)}
+        if not numbers:
+            return []
+        rows = (await session.execute(select(LegalChunk.id, LegalDocument.citation)
+            .join(LegalDocumentVersion, LegalDocumentVersion.id == LegalChunk.legal_document_version_id)
+            .join(LegalDocument, LegalDocument.id == LegalDocumentVersion.legal_document_id)
+            .where(LegalDocument.corpus_version_id == query.corpus_version_id, LegalChunk.chunk_index == 0,
+                   LegalChunk.section_identifier.in_(numbers)))).all()
+        asked = query.text.casefold()
+        named = [key for key, citation in rows if citation
+                 and citation.partition(", ")[2].partition(" Act")[0].casefold().removeprefix("indian ") + " act" in asked]
+        found = await self._load(session, named or [key for key, _ in rows], None)
+        return [item for item, _ in found.values()]
+
     async def _ranked(self, session: AsyncSession, query: LegalQuery, source_type: str,
-                      vector: list[float] | None, mode: RetrievalMode) -> list[ChunkMetadata]:
+                      vector: list[float] | None, mode: RetrievalMode, min_best: float | None = None) -> list[ChunkMetadata]:
         # One long judgment can fill many places, so look well past top_k.
         limit = max(50, query.top_k * 10)
         dense_ids = await self._dense_ids(session, query, source_type, vector, limit) if vector is not None else []
@@ -121,13 +148,21 @@ class LegalRetrievalService:
         sparse = [SparseResult(metadata=found[key][0], score=1.0 / rank, rank=rank)
                   for rank, key in enumerate(keyword_ids, 1)]
         ordered = [item.metadata for item in reciprocal_rank_fusion(dense, sparse, limit, self.rrf_k)]
-        if vector is not None:
+        if vector is not None and min_best is not None:
+            # One question for the whole list: is this source about the subject at all?
+            ordered = ordered if dense and dense[0].score >= min_best else []
+        elif vector is not None:
             ordered = [item for item in ordered if found[item.chunk_id][1] >= self.min_similarity]
         return self._best_per_document(ordered)
 
     async def search(self, session: AsyncSession, query: LegalQuery, *, mode: RetrievalMode = RetrievalMode.HYBRID) -> list[LegalEvidence]:
         if query.tenant_id is None:
             raise PermissionError("tenant scope is required for legal retrieval")
+        settings = (await session.scalar(select(LegalCorpusVersion.legal_metadata).where(
+            LegalCorpusVersion.id == query.corpus_version_id))) or {}
+        named = await self._named_sections(session, query)
+        query = query.model_copy(update={"text": expand_terms(query.text, settings.get("glossary"))})
+        min_best = settings.get("min_best_similarity")
         vector: list[float] | None = None
         if mode in (RetrievalMode.DENSE, RetrievalMode.HYBRID):
             if self.provider is None:
@@ -137,10 +172,12 @@ class LegalRetrievalService:
             LegalDocument.corpus_version_id == query.corpus_version_id).order_by(LegalDocument.source_type.desc()))).scalars()
         # Rank each kind of source on its own and alternate between them, or
         # long judgments would push every short statute out of the results.
-        ranked = [await self._ranked(session, query, source_type, vector, mode) for source_type in source_types.all()]
+        ranked = [await self._ranked(session, query, source_type, vector, mode,
+                                     float(str(min_best)) if min_best is not None else None) for source_type in source_types.all()]
         ordered = [item for group in zip_longest(*ranked) for item in group if item is not None]
         if self.reranker and ordered:
             from app.services.retrieval.models import HybridResult
             reranked = self.reranker.rerank(query.text, [HybridResult(metadata=x, final_rank=i) for i, x in enumerate(ordered, 1)])
             ordered = [item.result.metadata for item in reranked]
+        ordered = self._best_per_document(named + ordered)
         return [self._evidence(item, rank, f"L{rank}") for rank, item in enumerate(ordered[:query.top_k], 1)]

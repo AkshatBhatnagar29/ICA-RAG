@@ -1,0 +1,415 @@
+{
+ "tuning": [
+  [
+   "What makes an agreement a legally binding contract?",
+   [
+    "ICA 10"
+   ]
+  ],
+  [
+   "Who is competent to enter into a contract?",
+   [
+    "ICA 11"
+   ]
+  ],
+  [
+   "Can a minor sign a contract?",
+   [
+    "ICA 11"
+   ]
+  ],
+  [
+   "Is a non-compete clause enforceable after employment ends?",
+   [
+    "ICA 27"
+   ]
+  ],
+  [
+   "Is an agreement in restraint of trade void?",
+   [
+    "ICA 27"
+   ]
+  ],
+  [
+   "Can a contract stop a party from going to court or shorten the limitation period?",
+   [
+    "ICA 28"
+   ]
+  ],
+  [
+   "What compensation can be claimed for breach of contract?",
+   [
+    "ICA 73"
+   ]
+  ],
+  [
+   "Are liquidated damages or a penalty clause enforceable?",
+   [
+    "ICA 74"
+   ]
+  ],
+  [
+   "What happens if performance becomes impossible because of an unforeseen event such as a flood?",
+   [
+    "ICA 56"
+   ]
+  ],
+  [
+   "Frustration of contract",
+   [
+    "ICA 56"
+   ]
+  ],
+  [
+   "When is consent to a contract not free?",
+   [
+    "ICA 14"
+   ]
+  ],
+  [
+   "What is undue influence?",
+   [
+    "ICA 16"
+   ]
+  ],
+  [
+   "What counts as fraud in making a contract?",
+   [
+    "ICA 17"
+   ]
+  ],
+  [
+   "Contract signed because of a misrepresentation, can it be cancelled?",
+   [
+    "ICA 19",
+    "ICA 18"
+   ]
+  ],
+  [
+   "Is an agreement without consideration valid?",
+   [
+    "ICA 25"
+   ]
+  ],
+  [
+   "What is a contract of indemnity?",
+   [
+    "ICA 124"
+   ]
+  ],
+  [
+   "What can an indemnity holder recover when sued?",
+   [
+    "ICA 125"
+   ]
+  ],
+  [
+   "How far is a guarantor liable?",
+   [
+    "ICA 128"
+   ]
+  ],
+  [
+   "Does changing the contract terms release the surety?",
+   [
+    "ICA 133"
+   ]
+  ],
+  [
+   "What care must a bailee take of goods?",
+   [
+    "ICA 151",
+    "ICA 152"
+   ]
+  ],
+  [
+   "Can an agent appoint a sub-agent?",
+   [
+    "ICA 190",
+    "ICA 191"
+   ]
+  ],
+  [
+   "When can a principal revoke an agent's authority?",
+   [
+    "ICA 203",
+    "ICA 201",
+    "ICA 202"
+   ]
+  ],
+  [
+   "Can the parties replace the contract with a new one?",
+   [
+    "ICA 62"
+   ]
+  ],
+  [
+   "What if one party refuses to perform the whole promise?",
+   [
+    "ICA 39"
+   ]
+  ],
+  [
+   "Is time of the essence in a contract, what if performance is late?",
+   [
+    "ICA 55"
+   ]
+  ],
+  [
+   "Payment for work done without a contract",
+   [
+    "ICA 70"
+   ]
+  ],
+  [
+   "Until when can an offer be withdrawn?",
+   [
+    "ICA 5"
+   ]
+  ],
+  [
+   "Which contracts cannot be specifically enforced?",
+   [
+    "SRA 14"
+   ]
+  ],
+  [
+   "Can I get the work done by a third party and recover the cost from the party in breach?",
+   [
+    "SRA 20"
+   ]
+  ],
+  [
+   "When will a court order specific performance?",
+   [
+    "SRA 10"
+   ]
+  ],
+  [
+   "When can a court refuse an injunction?",
+   [
+    "SRA 41"
+   ]
+  ],
+  [
+   "Can a court correct a mistake in a written contract?",
+   [
+    "SRA 26"
+   ]
+  ],
+  [
+   "What is the difference between a condition and a warranty?",
+   [
+    "SGA 12"
+   ]
+  ],
+  [
+   "Implied condition that goods are fit for purpose",
+   [
+    "SGA 16"
+   ]
+  ],
+  [
+   "When does ownership of goods pass to the buyer?",
+   [
+    "SGA 19",
+    "SGA 18",
+    "SGA 20"
+   ]
+  ],
+  [
+   "Who bears the risk if goods are damaged before delivery?",
+   [
+    "SGA 26"
+   ]
+  ],
+  [
+   "What rights does an unpaid seller have?",
+   [
+    "SGA 46"
+   ]
+  ],
+  [
+   "Interest on delayed payment of the price",
+   [
+    "SGA 61"
+   ]
+  ],
+  [
+   "Damages when the seller does not deliver",
+   [
+    "SGA 57"
+   ]
+  ],
+  [
+   "section 27 of the Indian Contract Act",
+   [
+    "ICA 27"
+   ]
+  ]
+ ],
+ "check": [
+  [
+   "My supplier sent faulty goods, what are my rights?",
+   [
+    "SGA 59",
+    "SGA 16",
+    "SGA 13"
+   ]
+  ],
+  [
+   "Contract signed under threat",
+   [
+    "ICA 15",
+    "ICA 19",
+    "ICA 14"
+   ]
+  ],
+  [
+   "Can I pledge goods as collateral and what if I do not repay?",
+   [
+    "ICA 176",
+    "ICA 172"
+   ]
+  ],
+  [
+   "Are betting agreements valid?",
+   [
+    "ICA 30"
+   ]
+  ],
+  [
+   "Contract for an illegal purpose",
+   [
+    "ICA 23",
+    "ICA 24"
+   ]
+  ],
+  [
+   "Must I return an advance if the contract turns out to be void?",
+   [
+    "ICA 65"
+   ]
+  ],
+  [
+   "Can two partners who both signed be sued separately for the whole debt?",
+   [
+    "ICA 43",
+    "ICA 42"
+   ]
+  ],
+  [
+   "Where should the promise be performed if no place is fixed?",
+   [
+    "ICA 48",
+    "ICA 49",
+    "ICA 47"
+   ]
+  ],
+  [
+   "Is an agent personally liable on contracts made for the principal?",
+   [
+    "ICA 230"
+   ]
+  ],
+  [
+   "Does an agent have to give accounts to the principal?",
+   [
+    "ICA 213"
+   ]
+  ],
+  [
+   "Can acceptance of an offer be conditional?",
+   [
+    "ICA 7"
+   ]
+  ],
+  [
+   "Is a vague agreement binding?",
+   [
+    "ICA 29"
+   ]
+  ],
+  [
+   "Both sides were mistaken about a key fact",
+   [
+    "ICA 20"
+   ]
+  ],
+  [
+   "Finder of lost goods responsibilities",
+   [
+    "ICA 71",
+    "ICA 168"
+   ]
+  ],
+  [
+   "Can a guarantee for future transactions be revoked?",
+   [
+    "ICA 130"
+   ]
+  ],
+  [
+   "Buyer refuses to accept the goods, what can the seller claim?",
+   [
+    "SGA 56"
+   ]
+  ],
+  [
+   "Can the buyer examine the goods before accepting them?",
+   [
+    "SGA 41"
+   ]
+  ],
+  [
+   "Seller sells goods he does not own",
+   [
+    "SGA 27"
+   ]
+  ],
+  [
+   "Goods sold by sample",
+   [
+    "SGA 17"
+   ]
+  ],
+  [
+   "Can the seller stop the goods while they are being transported?",
+   [
+    "SGA 50",
+    "SGA 51"
+   ]
+  ],
+  [
+   "Can someone who was thrown out of property without due process recover possession?",
+   [
+    "SRA 6"
+   ]
+  ],
+  [
+   "Can a contract be cancelled by a court when it is voidable?",
+   [
+    "SRA 27",
+    "SRA 31"
+   ]
+  ],
+  [
+   "Specific performance of part of a contract",
+   [
+    "SRA 12"
+   ]
+  ],
+  [
+   "Who can be sued for specific performance?",
+   [
+    "SRA 19"
+   ]
+  ],
+  [
+   "Can the court award compensation as well as specific performance?",
+   [
+    "SRA 21"
+   ]
+  ]
+ ]
+}

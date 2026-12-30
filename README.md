@@ -195,6 +195,8 @@ Refer to `app/core/config.py` for the complete list of settings and defaults.
 
 `corpora/aila-2019` holds the AILA dataset: 82 statute sections and 186 Supreme Court of India judgments. Set `BUNDLED_LEGAL_CORPUS=true` to load it into the database on startup. Search it in Legal Intelligence, or choose it in Ask ICIA. It covers mostly criminal, constitutional and service law, and does not include the Indian Contract Act. See `corpora/aila-2019/README.md` for the licence and limits.
 
+`corpora/contract-law` holds the Indian Contract Act 1872, the Specific Relief Act 1963 and the Sale of Goods Act 1930, section by section, and is loaded by the same setting. It is the source chosen by default.
+
 ## Deploy on Render
 
 `render.yaml` describes a free web service and a free PostgreSQL database. In Render, create a Blueprint from this repository and enter `GROQ_API_KEY` when asked. Migrations run on every start.
