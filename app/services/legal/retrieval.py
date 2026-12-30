@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,7 +77,7 @@ class LegalRetrievalService:
         if mode in (RetrievalMode.DENSE, RetrievalMode.HYBRID):
             if self.provider is None:
                 raise RuntimeError("Legal dense retrieval requires an embedding provider")
-            vector = self.provider.embed_query(query.text)
+            vector = await asyncio.to_thread(self.provider.embed_query, query.text)
             distance = LegalChunk.embedding.cosine_distance(vector).label("distance")
             dense_rows = await session.execute(select(LegalChunk, distance)
                 .join(LegalDocumentVersion, LegalDocumentVersion.id == LegalChunk.legal_document_version_id)

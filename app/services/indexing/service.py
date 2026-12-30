@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -16,8 +17,8 @@ from app.models.document import Document, DocumentStatus, DocumentVersion
 from app.services.indexing.chunking import ChunkDraft, HierarchicalChunker
 from app.services.indexing.embeddings import (
     EmbeddingProvider,
-    LocalE5EmbeddingProvider,
     embedding_config_hash,
+    shared_embedding_provider,
 )
 from app.services.ingestion.processing_models import ProcessedDocument
 from app.services.ingestion.storage import ObjectStorage
@@ -31,7 +32,7 @@ class IndexingService:
         self.settings = settings
         self.chunker = HierarchicalChunker(settings)
         self._provider: EmbeddingProvider | None = None
-        self._provider_factory = provider_factory or LocalE5EmbeddingProvider
+        self._provider_factory = provider_factory or shared_embedding_provider
 
     def provider(self) -> EmbeddingProvider:
         if self._provider is None:
@@ -124,21 +125,24 @@ class IndexingService:
 
     async def _embed_with_reuse(self, session: AsyncSession, drafts: list[ChunkDraft], provider: EmbeddingProvider,
                                 config_hash: str) -> list[list[float]]:
-        cached: dict[tuple[str, str], list[float]] = {}
-        for chunk in (await session.execute(select(Chunk).where(Chunk.embedding_config_hash == config_hash))).scalars():
-            cached[(chunk.content_hash, config_hash)] = list(chunk.embedding)
+        hashes = {hashlib.sha256(draft.text.encode("utf-8")).hexdigest() for draft in drafts}
+        rows = await session.execute(select(Chunk.content_hash, Chunk.embedding).where(
+            Chunk.embedding_config_hash == config_hash, Chunk.content_hash.in_(hashes)))
+        cached = {content_hash: list(embedding) for content_hash, embedding in rows}
         missing: list[ChunkDraft] = []
         vectors: dict[str, list[float]] = {}
         for draft in drafts:
             content_hash = hashlib.sha256(draft.text.encode("utf-8")).hexdigest()
-            vector = cached.get((content_hash, config_hash))
+            vector = cached.get(content_hash)
             if vector is None:
                 missing.append(draft)
             else:
                 vectors[draft.identity] = vector
         for start in range(0, len(missing), self.settings.embedding_batch_size):
             batch = missing[start:start + self.settings.embedding_batch_size]
-            for draft, vector in zip(batch, provider.embed_documents([item.text for item in batch]), strict=True):
+            # Inference is CPU-bound; keep the event loop free to serve requests.
+            embedded = await asyncio.to_thread(provider.embed_documents, [item.text for item in batch])
+            for draft, vector in zip(batch, embedded, strict=True):
                 vectors[draft.identity] = list(vector)
         return [vectors[draft.identity] for draft in drafts]
 

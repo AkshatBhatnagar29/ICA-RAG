@@ -1,10 +1,11 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.router import router
@@ -18,7 +19,7 @@ from app.services.contracts.comparison_service import ContractComparisonService
 from app.services.contracts.service import ContractAnalysisService
 from app.services.generation.llm import GroqProvider
 from app.services.generation.service import GenerationService
-from app.services.indexing.embeddings import LocalE5EmbeddingProvider
+from app.services.indexing.embeddings import shared_embedding_provider
 from app.services.ingestion.storage import LocalObjectStorage
 from app.services.legal.retrieval import LegalRetrievalService
 from app.services.reranking.service import LocalCrossEncoderReranker
@@ -32,6 +33,13 @@ resources = ResourceManager(settings)
 storage = LocalObjectStorage(Path(settings.local_storage_root))
 
 
+def _warm_embeddings() -> None:
+    try:
+        shared_embedding_provider(settings).embed_query("warm up")
+    except RuntimeError:
+        logging.getLogger(__name__).warning("Embedding model warm-up failed", exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.settings = settings
@@ -39,7 +47,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.storage = storage
     reranker = LocalCrossEncoderReranker(settings) if settings.reranker_enabled else None
     application.state.retrieval_service = RetrievalService(
-        LocalE5EmbeddingProvider(settings), reranker=reranker
+        shared_embedding_provider(settings), reranker=reranker
     )
     application.state.generation_service = GenerationService(
         application.state.retrieval_service, GroqProvider(settings), settings
@@ -50,9 +58,16 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     )
     application.state.contract_comparison_service = ContractComparisonService()
     application.state.legal_retrieval_service = LegalRetrievalService(
-        LocalE5EmbeddingProvider(settings), reranker=reranker
+        shared_embedding_provider(settings), reranker=reranker
     )
+    warmup = None
+    if settings.demo_mode:
+        # Load the embedding model in the background so the first visitor does
+        # not wait for it. A failure here surfaces again on first use.
+        warmup = asyncio.create_task(asyncio.to_thread(_warm_embeddings))
     yield
+    if warmup is not None:
+        await asyncio.wait({warmup})
     await resources.close()
 
 
@@ -63,6 +78,11 @@ app = FastAPI(
 )
 app.add_middleware(RequestIdMiddleware)
 app.include_router(router)
+
+
+@app.get("/", include_in_schema=False)
+async def root() -> RedirectResponse:
+    return RedirectResponse("/api/v1/ui")
 
 
 @app.exception_handler(Exception)

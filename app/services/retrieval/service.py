@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any, cast
 
@@ -77,7 +78,7 @@ class RetrievalService:
         provider = self.provider
         if provider is None:
             raise RuntimeError("RetrievalService requires an embedding provider for dense retrieval")
-        vector = provider.embed_query(request.query)
+        vector = await asyncio.to_thread(provider.embed_query, request.query)
         distance = Chunk.embedding.cosine_distance(vector).label("distance")
         result = await session.execute(
             self._scope_query(select(Chunk, distance), request)
