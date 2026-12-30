@@ -12,7 +12,7 @@ The system also contains dedicated services for contract analysis and contract c
 
 - **Document ingestion:** Accepts legal documents for processing and storage, with configurable upload and processing limits.
 - **Text processing and chunking:** Splits extracted document content into retrieval-friendly chunks with configurable chunk size and overlap.
-- **Semantic embeddings:** Uses Sentence Transformers with the multilingual E5-small embedding model (384-dimensional vectors by default).
+- **Semantic embeddings:** Uses FastEmbed (ONNX) with the multilingual E5-small embedding model (384-dimensional vectors by default).
 - **Vector retrieval:** Stores and retrieves vector representations using PostgreSQL with pgvector.
 - **Hybrid retrieval and reranking:** The project includes retrieval and reranking services, with an optional local cross-encoder reranker based on `jinaai/jina-reranker-v1-tiny-en`.
 - **Grounded generation:** Uses the Groq API for LLM-backed responses, with configurable model, context limits, output limits, retries, and timeouts.
@@ -59,7 +59,7 @@ flowchart TD
 | Database | PostgreSQL |
 | Vector search | pgvector |
 | Cache / supporting services | Redis |
-| Embeddings | Sentence Transformers, multilingual E5-small |
+| Embeddings | FastEmbed / ONNX Runtime, multilingual E5-small |
 | Reranking | Jina AI cross-encoder reranker (optional) |
 | LLM provider | Groq API |
 | ORM / migrations | SQLAlchemy, Alembic |
@@ -177,8 +177,10 @@ Application settings are managed through `app/core/config.py`. Common configurat
 | `REDIS_URL` | Redis connection string |
 | `GROQ_API_KEY` | API key for Groq-backed generation |
 | `GROQ_MODEL` | Groq model identifier |
-| `EMBEDDING_MODEL` | Sentence Transformer embedding model |
+| `EMBEDDING_PROVIDER` | `fastembed` (default) or `compact`, which runs the same model in less memory |
+| `EMBEDDING_MODEL` | Embedding model |
 | `EMBEDDING_DIMENSION` | Embedding vector dimension; default is 384 |
+| `DEMO_MODE` | Lets visitors open a private sample workspace that is deleted after 24 hours |
 | `RERANKER_ENABLED` | Enables or disables local cross-encoder reranking |
 | `RERANKER_MODEL` | Cross-encoder model identifier |
 | `GENERATION_MAX_CONTEXT_TOKENS` | Maximum context budget for generation |
@@ -188,6 +190,12 @@ Application settings are managed through `app/core/config.py`. Common configurat
 | `LOCAL_STORAGE_ROOT` | Local document storage directory |
 
 Refer to `app/core/config.py` for the complete list of settings and defaults.
+
+## Deploy on Render
+
+`render.yaml` describes a free web service and a free PostgreSQL database. In Render, create a Blueprint from this repository and enter `GROQ_API_KEY` when asked. Migrations run on every start.
+
+Free plan limits: the service sleeps after 15 minutes without traffic, uploaded files are lost on restart, scanned PDFs are not read (`OCR_ENABLED=false`), and the free database expires 30 days after it is created.
 
 ## Evaluation and Tests
 
@@ -204,8 +212,11 @@ Tests are organised under `tests/unit`, `tests/integration`, and `tests/evaluati
 Run the test suite in your configured Python environment:
 
 ```bash
-pytest
+uv sync
+uv run pytest
 ```
+
+Five tests need dataset files under `data/`, which are not in the repository.
 
 Run individual evaluation scripts with the Python interpreter after configuring the required environment variables and data:
 
